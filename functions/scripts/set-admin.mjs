@@ -23,7 +23,7 @@ const args = process.argv.slice(2);
 const revoke = args.includes("--revoke");
 const uidAt = args.indexOf("--uid");
 const uid = uidAt >= 0 ? args[uidAt + 1] : null;
-const email = args.find((a, i) => !a.startsWith("--") && i !== uidAt + 1);
+const email = args.find((a, i) => !a.startsWith("--") && (uidAt < 0 || i !== uidAt + 1));
 if (!uid && !email) {
   console.error("Usage: node scripts/set-admin.mjs <email> [--revoke]   or   --uid <playerId> [--revoke]");
   process.exit(1);
@@ -31,7 +31,17 @@ if (!uid && !email) {
 
 initializeApp({ credential: applicationDefault(), projectId: process.env.GCLOUD_PROJECT ?? "chittilata-game" });
 const auth = getAuth();
-const user = uid ? await auth.getUser(uid) : await auth.getUserByEmail(email);
+let user;
+try {
+  user = uid ? await auth.getUser(uid) : await auth.getUserByEmail(email);
+} catch (e) {
+  if (e.code !== "auth/user-not-found") throw e;
+  console.error(
+    `No ChitPlay account for ${uid ?? email} yet. Sign in to the app with that Google account once ` +
+      "(Profile → Sign in with Google), then run this again.",
+  );
+  process.exit(2);
+}
 const claims = { ...(user.customClaims ?? {}) };
 if (revoke) delete claims.admin;
 else claims.admin = true;
