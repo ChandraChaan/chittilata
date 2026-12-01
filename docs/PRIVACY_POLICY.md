@@ -23,6 +23,8 @@ ChitPlay, formerly Chittilata ("the app"), is a multiplayer card game made by Ch
 | **Friend groups** you create or join: the group name, members' display names and avatars, and each month's points, games and King/Queen titles | Showing the group's monthly leaderboard to its members | Firebase Cloud Firestore |
 | **Crash reports** (stack traces, device model, OS version, app version, a random installation ID) | Fixing crashes | Firebase Crashlytics |
 
+To make sure requests come from the genuine app, ChitPlay uses Google Play Integrity through Firebase App Check: Google checks the app and the device and gives the app a short-lived token that it sends with each request. We receive only whether the check passed, never any personal information from it.
+
 When you invite a friend with *Contact*, Android's own picker gives the app only the one phone number you choose. It is used on your phone to open WhatsApp or your messaging app, and is never stored or sent to us. We do **not** collect your contacts, location, photos, microphone, advertising ID, or payment details. The app contains **no ads** and **no analytics SDK**. Crash reports never include your name, your slips or room codes.
 
 Your sound, vibration, notification and theme preferences are stored **only on your phone**. So are your daily missions and your Daily Chit puzzle. As a guest, your match history, your daily streak and your profile stats, levels and badges are also stored only on your phone. If you sign in with Google, they are also saved to your cloud profile so they follow you.

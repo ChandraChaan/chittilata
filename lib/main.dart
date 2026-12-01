@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -37,6 +38,22 @@ Future<void> main() async {
     FirebaseFunctions.instanceFor(
       region: 'asia-south1',
     ).useFunctionsEmulator(host, 5001);
+  }
+
+  // App Check: proves to our server that a request comes from the real
+  // app installed from Google Play (Play Integrity). The server only
+  // requires it once the owner switches that on, so a failure here never
+  // stops the game from starting. Debug builds use the debug provider.
+  if (!_useEmulator) {
+    try {
+      await FirebaseAppCheck.instance.activate(
+        providerAndroid: kReleaseMode
+            ? const AndroidPlayIntegrityProvider()
+            : const AndroidDebugProvider(),
+      );
+    } catch (e) {
+      debugPrint('App Check unavailable: $e');
+    }
   }
 
   // Crash reporting: only collected from release builds. Reports carry stack

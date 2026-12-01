@@ -140,6 +140,10 @@ See [ADMIN.md](ADMIN.md). An admin is a signed-in Google player with the `admin`
 
 Anonymous daily totals live in `metrics/{day}` (India time): `checkIn` (called by each phone at most once a day) adds to `active` and `builds.{n}`, `createRoom` adds to `rooms`, and a room reaching `finished` adds to `games` and `players`. No user or device ID is stored.
 
+## App Check
+
+`main.dart` activates Firebase App Check with the Play Integrity provider (debug provider in debug builds, skipped against the emulators). Callable functions verify the token on every call; `functions/src/game/appcheck.ts` decides whether a call without a valid token is refused, from `config/app.enforceAppCheck`, read at most once a minute per function instance. A failed read keeps the last answer, so a Firestore hiccup never locks players out. Owner-console callables skip the check. `checkIn` counts opens that came with a valid token (`metrics/{day}.verified`), which is how the owner knows when enforcing is safe.
+
 ## Reliability
 
 - Anonymous Firebase Auth keeps a stable uid per install, so reopening the app resumes the same seat. The last room id is stored locally and reopened on launch.

@@ -2,6 +2,18 @@
 
 All notable changes to Chittilata. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.10.0] — 2026-12-01
+
+### Added
+- **App Check with Play Integrity.** The app now proves to the server that it is the real ChitPlay installed from Google Play, on a device that passes Google's checks. Every game call carries a short-lived token, and the server verifies it.
+- **"Only allow the real app" switch** in the owner console → *Settings*. Off by default. While off, calls without a token are let through, exactly as before, so older versions keep working. When on, they are refused with "Please update ChitPlay from Google Play to keep playing." It takes up to a minute to apply, and owner-console calls are never blocked, so it can always be switched off again.
+- **"Verified today"** in the console's Overview, and per day in the 14-day list: how many of the phones that opened the app sent a valid token. Switch enforcement on once this is close to "Opened".
+
+### Notes
+- Debug builds use App Check's debug provider; builds run against the local emulators skip App Check.
+- The bot script (`functions/scripts/bots.mjs`) sends no token, so it stops working against production while enforcement is on.
+- Firestore has its own App Check enforcement switch in the Firebase console (App Check → Cloud Firestore). Leave it unenforced until "Verified" is close to "Opened" as well.
+
 ## [2.9.0] — 2026-12-01
 
 A reason to open ChitPlay every day, an owner console, and the groundwork for Premium.

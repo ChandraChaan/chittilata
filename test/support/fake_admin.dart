@@ -37,8 +37,22 @@ class FakeAdminBackend implements AdminBackend {
     feedbackNew: 5,
     premium: 2,
     days: [
-      DayCount(day: '2026-12-01', active: 41, rooms: 9, games: 7, players: 25),
-      DayCount(day: '2026-11-30', active: 28, rooms: 5, games: 4, players: 15),
+      DayCount(
+        day: '2026-12-01',
+        active: 41,
+        verified: 37,
+        rooms: 9,
+        games: 7,
+        players: 25,
+      ),
+      DayCount(
+        day: '2026-11-30',
+        active: 28,
+        verified: 20,
+        rooms: 5,
+        games: 4,
+        players: 15,
+      ),
     ],
   );
 

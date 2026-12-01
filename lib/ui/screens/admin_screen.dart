@@ -313,6 +313,7 @@ class _OverviewTabState extends State<_OverviewTab>
               _TileGrid(
                 tiles: [
                   _Tile('Opened today', today?.active ?? 0),
+                  _Tile('Verified today', today?.verified ?? 0),
                   _Tile('Games today', today?.games ?? 0),
                   _Tile('Playing now', o.playing),
                   _Tile('In lobbies', o.lobbies),
@@ -368,8 +369,9 @@ class _OverviewTabState extends State<_OverviewTab>
                                           ),
                                         ),
                                         Text(
-                                          '${d.active} opened · ${d.rooms} rooms · '
-                                          '${d.games} games · ${d.players} players',
+                                          '${d.active} opened · ${d.verified} verified · '
+                                          '${d.rooms} rooms · ${d.games} games · '
+                                          '${d.players} players',
                                           style: TextStyle(
                                             color: c.muted,
                                             fontSize: 12,
@@ -386,8 +388,9 @@ class _OverviewTabState extends State<_OverviewTab>
               ),
               const SizedBox(height: Space.sm),
               Text(
-                '"Opened" counts phones that opened the app that day. Days '
-                'run midnight to midnight in India.',
+                '"Opened" counts phones that opened the app that day. '
+                '"Verified" are the ones that proved they run the real app '
+                'from Google Play. Days run midnight to midnight in India.',
                 style: TextStyle(color: c.muted, fontSize: 12),
               ),
             ],
@@ -1121,6 +1124,8 @@ class _SettingsTabState extends State<_SettingsTab>
   final _announcement = TextEditingController();
   bool _premium = false;
   bool _dailyPush = true;
+  bool _enforceAppCheck = false;
+  bool _wasEnforcing = false;
   bool _busy = false;
   int? _installed;
   late Future<AdminConfig> _future = _load();
@@ -1137,6 +1142,8 @@ class _SettingsTabState extends State<_SettingsTab>
     _announcement.text = config.announcement;
     _premium = config.premium;
     _dailyPush = config.dailyPush;
+    _enforceAppCheck = config.enforceAppCheck;
+    _wasEnforcing = config.enforceAppCheck;
     _installed = await AppUpdater.currentBuild();
     return config;
   }
@@ -1183,6 +1190,35 @@ class _SettingsTabState extends State<_SettingsTab>
       );
       if (ok != true) return;
     }
+    if (!mounted) return;
+    // Requiring the real app locks out every phone that sends no proof.
+    if (_enforceAppCheck && !_wasEnforcing) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Only allow the real app?'),
+          content: const Text(
+            'Phones on versions before 2.10.0, and copies not installed '
+            'from Google Play, will be told to update and can\'t play.\n\n'
+            'Check Overview first: "Verified today" should be close to '
+            '"Opened today". It takes up to a minute to take effect, and '
+            'you can switch it off again here at any time.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Require it'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       await widget.admin.saveConfig(
@@ -1194,8 +1230,10 @@ class _SettingsTabState extends State<_SettingsTab>
           announcement: _announcement.text.trim(),
           premium: _premium,
           dailyPush: _dailyPush,
+          enforceAppCheck: _enforceAppCheck,
         ),
       );
+      _wasEnforcing = _enforceAppCheck;
       if (mounted) showGameSnack(context, 'Saved. Phones pick it up at once.');
     } catch (e) {
       if (mounted) showGameSnack(context, '$e');
@@ -1224,85 +1262,102 @@ class _SettingsTabState extends State<_SettingsTab>
       onRetry: () => setState(() {
         _future = _load();
       }),
-      builder: (context, _) => ListView(
+      // A short form, built whole (not lazily) so every field keeps its
+      // state while scrolled away.
+      builder: (context, _) => SingleChildScrollView(
         padding: const EdgeInsets.all(Space.lg),
-        children: [
-          Text('Home screen', style: context.text.titleMedium),
-          const SizedBox(height: Space.sm),
-          TextField(
-            controller: _announcement,
-            maxLength: 140,
-            decoration: const InputDecoration(
-              labelText: 'Announcement',
-              helperText:
-                  'A line at the top of everyone\'s home screen. '
-                  'Empty for none.',
-              helperMaxLines: 2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Home screen', style: context.text.titleMedium),
+            const SizedBox(height: Space.sm),
+            TextField(
+              controller: _announcement,
+              maxLength: 140,
+              decoration: const InputDecoration(
+                labelText: 'Announcement',
+                helperText:
+                    'A line at the top of everyone\'s home screen. '
+                    'Empty for none.',
+                helperMaxLines: 2,
+              ),
             ),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Evening reminder'),
-            subtitle: const Text(
-              'A "your daily chit is waiting" notification at 7:30 PM India '
-              'time, to players who left reminders on',
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Evening reminder'),
+              subtitle: const Text(
+                'A "your daily chit is waiting" notification at 7:30 PM India '
+                'time, to players who left reminders on',
+              ),
+              value: _dailyPush,
+              onChanged: (v) => setState(() => _dailyPush = v),
             ),
-            value: _dailyPush,
-            onChanged: (v) => setState(() => _dailyPush = v),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Show the Premium page'),
-            subtitle: const Text(
-              'Players without Premium see what it offers ("coming soon"). '
-              'Players who were given Premium always see it',
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Show the Premium page'),
+              subtitle: const Text(
+                'Players without Premium see what it offers ("coming soon"). '
+                'Players who were given Premium always see it',
+              ),
+              value: _premium,
+              onChanged: (v) => setState(() => _premium = v),
             ),
-            value: _premium,
-            onChanged: (v) => setState(() => _premium = v),
-          ),
-          const Divider(height: Space.xl),
-          Text('Updates', style: context.text.titleMedium),
-          Text(
-            'This phone has build ${_installed ?? '?'}.',
-            style: TextStyle(color: c.muted),
-          ),
-          const SizedBox(height: Space.sm),
-          number(
-            _latestBuild,
-            'Latest build',
-            'Older builds get a "New version available" card they can close.',
-          ),
-          const SizedBox(height: Space.md),
-          number(
-            _minBuild,
-            'Minimum build',
-            'Older builds are stopped at "Update required". 0 blocks nobody.',
-          ),
-          const SizedBox(height: Space.md),
-          TextField(
-            controller: _message,
-            maxLength: 200,
-            decoration: const InputDecoration(
-              labelText: 'Update message',
-              helperText: 'Shown with both, e.g. "New: daily chits!"',
+            const Divider(height: Space.xl),
+            Text('Security', style: context.text.titleMedium),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Only allow the real app'),
+              subtitle: const Text(
+                'Game calls must prove they come from ChitPlay installed from '
+                'Google Play (App Check). Older versions are told to update',
+              ),
+              value: _enforceAppCheck,
+              onChanged: (v) => setState(() => _enforceAppCheck = v),
             ),
-          ),
-          TextField(
-            controller: _updateUrl,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-              labelText: 'Update link (optional)',
-              helperText: 'Opened instead of Google Play. Must be https.',
+            const Divider(height: Space.xl),
+            Text('Updates', style: context.text.titleMedium),
+            Text(
+              'This phone has build ${_installed ?? '?'}.',
+              style: TextStyle(color: c.muted),
             ),
-          ),
-          const SizedBox(height: Space.lg),
-          BigButton(
-            label: 'Save settings',
-            icon: Icons.save_rounded,
-            busy: _busy,
-            onPressed: _busy ? null : _save,
-          ),
-        ],
+            const SizedBox(height: Space.sm),
+            number(
+              _latestBuild,
+              'Latest build',
+              'Older builds get a "New version available" card they can close.',
+            ),
+            const SizedBox(height: Space.md),
+            number(
+              _minBuild,
+              'Minimum build',
+              'Older builds are stopped at "Update required". 0 blocks nobody.',
+            ),
+            const SizedBox(height: Space.md),
+            TextField(
+              controller: _message,
+              maxLength: 200,
+              decoration: const InputDecoration(
+                labelText: 'Update message',
+                helperText: 'Shown with both, e.g. "New: daily chits!"',
+              ),
+            ),
+            TextField(
+              controller: _updateUrl,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Update link (optional)',
+                helperText: 'Opened instead of Google Play. Must be https.',
+              ),
+            ),
+            const SizedBox(height: Space.lg),
+            BigButton(
+              label: 'Save settings',
+              icon: Icons.save_rounded,
+              busy: _busy,
+              onPressed: _busy ? null : _save,
+            ),
+          ],
+        ),
       ),
     );
   }

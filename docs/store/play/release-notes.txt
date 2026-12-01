@@ -1,6 +1,8 @@
-<en-IN>
+<en-US>
 • New: a daily chit! Open one every day for free XP and keep your 🔥 streak going
 • New: Daily Chit puzzle — guess today's movie, letter by letter, and share your result
 • Three daily missions with XP to collect, and new streak badges
+• Sign in with Google to keep your level, badges and streak on any phone
 • Send feedback from Settings
-</en-IN>
+• Safer play: the game now checks that it is the genuine app from Google Play
+</en-US>

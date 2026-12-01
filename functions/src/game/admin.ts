@@ -61,9 +61,12 @@ export async function bump(db: Firestore, nowMs: number, add: Record<string, num
  * Only today's totals change (how many opens, and on which app build);
  * nothing about the player is stored.
  */
-export async function checkIn(deps: Deps, _uid: string, data: unknown) {
+export async function checkIn(deps: Deps, _uid: string, data: unknown, verified = false) {
   const build = Number(obj(data).build);
   const add: Record<string, number> = { active: 1 };
+  // Opens that came with a valid App Check token: when this is close to
+  // `active`, requiring tokens will lock hardly anyone out.
+  if (verified) add.verified = 1;
   if (Number.isInteger(build) && build > 0 && build < 1_000_000) add[`builds.${build}`] = 1;
   const patch: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(add)) patch[k] = FieldValue.increment(v);
@@ -116,7 +119,7 @@ export async function overview(deps: Deps) {
     days: [...days.docs].reverse().map((d) => {
       const m = d.data();
       const n = (v: unknown) => (typeof v === "number" ? v : 0);
-      return { day: d.id, active: n(m.active), rooms: n(m.rooms), games: n(m.games), players: n(m.players) };
+      return { day: d.id, active: n(m.active), verified: n(m.verified), rooms: n(m.rooms), games: n(m.games), players: n(m.players) };
     }),
   };
 }
@@ -226,7 +229,8 @@ export async function setPremium(deps: Deps, adminUid: string, data: unknown) {
 
 /**
  * Saves `config/app`: update prompts, the home-screen announcement, whether
- * the Premium page is shown, and whether the evening reminder goes out.
+ * the Premium page is shown, whether the evening reminder goes out, and
+ * whether game calls must carry an App Check token (see appcheck.ts).
  * Everyone can read this document, so it holds nothing private.
  */
 export async function setConfig(deps: Deps, adminUid: string, data: unknown) {
@@ -251,6 +255,7 @@ export async function setConfig(deps: Deps, adminUid: string, data: unknown) {
     announcement: str(d.announcement, 140),
     premium: d.premium === true,
     dailyPush: d.dailyPush !== false,
+    enforceAppCheck: d.enforceAppCheck === true,
   };
   await deps.db.doc("config/app").set(config);
   await log(deps, adminUid, "config", config);
