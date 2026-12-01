@@ -1,5 +1,6 @@
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,7 +9,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/festivals.dart';
 import '../widgets/account_panel.dart';
 import '../widgets/common.dart';
+import '../widgets/feedback_sheet.dart';
 import '../widgets/movie_list_picker.dart';
+import 'admin_screen.dart';
 
 /// Only builds made with --dart-define=CRASH_TEST=true show the test-crash
 /// button used to verify Crashlytics end to end.
@@ -20,6 +23,73 @@ const supportEmail = 'dumpalachandu@gmail.com';
 
 Future<void> _open(String url) =>
     launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+
+/// So players can tell which build they have installed. Seven taps open
+/// the owner console, which still needs an admin's Google account.
+class _VersionLine extends StatefulWidget {
+  const _VersionLine();
+
+  @override
+  State<_VersionLine> createState() => _VersionLineState();
+}
+
+class _VersionLineState extends State<_VersionLine> {
+  late final _info = PackageInfo.fromPlatform();
+  int _taps = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        if (++_taps % 7 != 0) return;
+        if (Services.read(context).admin == null) return;
+        Navigator.push(context, gameRoute(const AdminScreen()));
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Space.xs),
+        child: FutureBuilder<PackageInfo>(
+          future: _info,
+          builder: (context, snap) {
+            final info = snap.data;
+            return Text(
+              info == null
+                  ? 'Version'
+                  : 'Version ${info.version} (${info.buildNumber})',
+              style: TextStyle(color: c.muted, fontWeight: FontWeight.w700),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// The player's ID, to quote when writing to support.
+class _PlayerId extends StatelessWidget {
+  const _PlayerId();
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = Services.of(context).repo.uid;
+    if (uid == null) return const SizedBox.shrink();
+    final c = context.colors;
+    return InkWell(
+      onTap: () {
+        Clipboard.setData(ClipboardData(text: uid));
+        showGameSnack(context, 'Player ID copied');
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Space.xs),
+        child: Text(
+          'Player ID: $uid (tap to copy)',
+          style: TextStyle(color: c.muted, fontSize: 12),
+        ),
+      ),
+    );
+  }
+}
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -74,6 +144,22 @@ class SettingsScreen extends StatelessWidget {
                               ? prefs.notifications = v
                               : push.setEnabled(v);
                         }),
+                      ),
+                      SwitchListTile(
+                        secondary: const Icon(Icons.local_fire_department),
+                        title: const Text('Daily chit reminder'),
+                        subtitle: const Text(
+                          'One evening reminder so you don\'t lose your streak',
+                        ),
+                        value: prefs.notifications && prefs.dailyReminder,
+                        onChanged: !prefs.notifications
+                            ? null
+                            : withClickValue(context, (v) {
+                                final push = Services.read(context).push;
+                                push == null
+                                    ? prefs.dailyReminder = v
+                                    : push.setDailyReminder(v);
+                              }),
                       ),
                       SwitchListTile(
                         secondary: const Icon(Icons.vibration_rounded),
@@ -245,6 +331,11 @@ class SettingsScreen extends StatelessWidget {
                         spacing: Space.sm,
                         children: [
                           TextButton.icon(
+                            onPressed: () => showFeedbackSheet(context),
+                            icon: const Icon(Icons.rate_review_rounded),
+                            label: const Text('Send feedback'),
+                          ),
+                          TextButton.icon(
                             onPressed: () => _open(privacyPolicyUrl),
                             icon: const Icon(Icons.privacy_tip_rounded),
                             label: const Text('Privacy policy'),
@@ -259,22 +350,8 @@ class SettingsScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      // So players can tell which build they have installed.
-                      FutureBuilder<PackageInfo>(
-                        future: PackageInfo.fromPlatform(),
-                        builder: (context, snap) {
-                          final info = snap.data;
-                          return Text(
-                            info == null
-                                ? ''
-                                : 'Version ${info.version} (${info.buildNumber})',
-                            style: TextStyle(
-                              color: c.muted,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          );
-                        },
-                      ),
+                      const _VersionLine(),
+                      const _PlayerId(),
                     ],
                   ),
                 ),

@@ -8,6 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'app_config.dart';
 import 'charades.dart';
 import 'chat.dart';
+import 'entitlement.dart';
 import 'groups.dart';
 import 'models.dart';
 
@@ -38,6 +39,21 @@ abstract class GameRepository {
 
   /// Minimum and latest app builds, for forced and optional updates.
   Stream<AppConfig> watchAppConfig();
+
+  /// This player's Premium entitlement (server-written, read-only here).
+  Stream<Entitlement> watchEntitlement();
+
+  /// Tells the server the app was opened today (an anonymous daily count;
+  /// nothing about the player is stored). Called at most once a day.
+  Future<void> checkIn(int build);
+
+  /// Sends feedback to the developer. [kind] is 'idea', 'problem' or
+  /// 'praise'. Write-only: it can't be read back from the app.
+  Future<void> sendFeedback({
+    required String kind,
+    required String text,
+    required int build,
+  });
 
   /// This phone's push token, so the server can say "your turn".
   Future<void> savePushToken(String token);
@@ -229,6 +245,41 @@ class FirebaseGameRepository implements GameRepository {
       .map((d) => AppConfig.fromMap(d.data()))
       // Offline or unreadable: never lock anyone out because of it.
       .handleError((_) {});
+
+  @override
+  Stream<Entitlement> watchEntitlement() {
+    final me = uid;
+    if (me == null) return Stream.value(Entitlement.none);
+    return _db.doc('entitlements/$me').snapshots().map((d) {
+      final m = d.data();
+      if (m == null) return Entitlement.none;
+      final until = m['until'];
+      return Entitlement.fromMap({
+        ...m,
+        'until': until is Timestamp ? until.toDate() : null,
+      });
+    });
+  }
+
+  @override
+  Future<void> checkIn(int build) => _run('checkIn', {'build': build});
+
+  @override
+  Future<void> sendFeedback({
+    required String kind,
+    required String text,
+    required int build,
+  }) async {
+    final t = text.trim();
+    await _db.collection('feedback').add({
+      'uid': uid,
+      'kind': kind,
+      'text': t.length > 500 ? t.substring(0, 500) : t,
+      'build': build,
+      'status': 'new',
+      'at': FieldValue.serverTimestamp(),
+    });
+  }
 
   @override
   Future<String> signIn() async {

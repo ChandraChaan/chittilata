@@ -4,8 +4,10 @@ import '../../app.dart';
 import '../../core/services/feedback.dart';
 import '../../core/services/stats.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/app_config.dart';
 import '../widgets/account_panel.dart';
 import '../widgets/common.dart';
+import 'premium_screen.dart';
 
 /// Your avatar, level, stats and badges. They stay on this phone unless you
 /// sign in with Google (optional), which saves them to your account; only
@@ -39,7 +41,11 @@ class ProfileScreen extends StatelessWidget {
                       children: [
                         PlayerAvatar(name: name, size: 88, emoji: prefs.avatar),
                         const SizedBox(height: Space.sm),
-                        Text(name, style: context.text.headlineSmall),
+                        Text(
+                          '${Services.of(context).isPremium ? '👑 ' : ''}$name',
+                          style: context.text.headlineSmall,
+                          textAlign: TextAlign.center,
+                        ),
                         const SizedBox(height: Space.md),
                         Row(
                           children: [
@@ -70,6 +76,7 @@ class ProfileScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const _PremiumEntry(),
                   if (Services.of(context).account != null) ...[
                     const SizedBox(height: Space.lg),
                     const AccountPanel(deleteForGuests: false),
@@ -121,6 +128,8 @@ class ProfileScreen extends StatelessWidget {
                           counters['kingRounds'] ?? 0,
                         ),
                         _Stat('💬', 'Chats', counters['chats'] ?? 0),
+                        _Stat('🔥', 'Best streak', counters['bestStreak'] ?? 0),
+                        _Stat('🧩', 'Daily Chits', counters['puzzles'] ?? 0),
                       ],
                     ),
                   ),
@@ -144,6 +153,69 @@ class ProfileScreen extends StatelessWidget {
             },
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Opens the Premium page. Shown to players who have Premium, and to
+/// everyone once the developer switches the page on.
+class _PremiumEntry extends StatefulWidget {
+  const _PremiumEntry();
+
+  @override
+  State<_PremiumEntry> createState() => _PremiumEntryState();
+}
+
+class _PremiumEntryState extends State<_PremiumEntry> {
+  Stream<AppConfig>? _config;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _config ??= Services.of(context).repo.watchAppConfig();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Services.of(context);
+    final c = context.colors;
+    return ListenableBuilder(
+      listenable: Listenable.merge([s.premium]),
+      builder: (context, _) => StreamBuilder<AppConfig>(
+        stream: _config,
+        builder: (context, snap) {
+          final active = s.isPremium;
+          if (!active && snap.data?.premium != true) {
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: const EdgeInsets.only(top: Space.lg),
+            child: Panel(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Text(
+                  '👑',
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontSize: 28),
+                ),
+                title: Text(
+                  active ? 'You have Premium' : 'ChitPlay Premium',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  active
+                      ? 'Double daily XP and a streak shield'
+                      : 'Coming soon: see what it adds',
+                  style: TextStyle(color: c.muted),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () =>
+                    Navigator.push(context, gameRoute(const PremiumScreen())),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

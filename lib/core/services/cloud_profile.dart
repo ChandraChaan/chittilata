@@ -2,12 +2,14 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart' show StringCharacters;
 
+import 'daily.dart';
 import 'preferences.dart';
 import 'stats.dart';
 
 /// A signed-in player's profile as stored in Firestore `users/{uid}`: the
-/// name and avatar, stat counters, badges, the events already counted and
-/// recent match history. firestore.rules checks the same shape.
+/// name and avatar, stat counters, badges, the events already counted,
+/// recent match history and the daily streak. firestore.rules checks the
+/// same shape.
 class CloudProfile {
   const CloudProfile({
     this.name,
@@ -16,6 +18,8 @@ class CloudProfile {
     this.badges = const {},
     this.seen = const [],
     this.history = const [],
+    this.dailyLast,
+    this.dailyStreak = 0,
   });
 
   final String? name;
@@ -29,6 +33,11 @@ class CloudProfile {
   /// Newest first.
   final List<MatchRecord> history;
 
+  /// The last day (`YYYY-MM-DD`) the daily chit was opened, and the streak
+  /// it made. Null before the first one.
+  final String? dailyLast;
+  final int dailyStreak;
+
   static const maxName = 16;
 
   /// What this phone has now.
@@ -39,6 +48,8 @@ class CloudProfile {
     badges: prefs.stats.earned.map((b) => b.id).toSet(),
     seen: prefs.stats.seen,
     history: prefs.history,
+    dailyLast: prefs.daily.lastClaim,
+    dailyStreak: prefs.daily.savedStreak,
   );
 
   /// Reads a stored profile, skipping anything malformed.
@@ -60,7 +71,13 @@ class CloudProfile {
     }
     final name = m['name'];
     final avatar = m['avatar'];
+    final daily = m['daily'];
+    final last = daily is Map ? daily['last'] : null;
+    final streak = daily is Map ? daily['streak'] : null;
+    final validDay = last is String && daysBetween(last, last) == 0;
     return CloudProfile(
+      dailyLast: validDay ? last : null,
+      dailyStreak: validDay && streak is num ? streak.toInt() : 0,
       name: name is String && name.isNotEmpty ? name : null,
       avatar: avatar is String ? avatar : null,
       counters: counters,
@@ -84,6 +101,8 @@ class CloudProfile {
           ? seen.sublist(seen.length - maxSeenKeys)
           : seen,
       'history': history.take(maxHistory).map((h) => h.toJson()).toList(),
+      if (dailyLast != null)
+        'daily': {'last': dailyLast, 'streak': dailyStreak.clamp(0, 100000)},
     };
   }
 
@@ -118,7 +137,14 @@ class CloudProfile {
     // The name and avatar go together, from one side.
     final (first, second) = preferMine ? (this, other) : (other, this);
     final id = first.name != null ? first : second;
+    // The streak comes from whichever copy opened a chit most recently.
+    final cmp = (dailyLast ?? '').compareTo(other.dailyLast ?? '');
+    final streakFrom = cmp > 0 || (cmp == 0 && dailyStreak >= other.dailyStreak)
+        ? this
+        : other;
     return CloudProfile(
+      dailyLast: streakFrom.dailyLast,
+      dailyStreak: streakFrom.dailyStreak,
       name: id.name,
       avatar: id.avatar,
       counters: counters,

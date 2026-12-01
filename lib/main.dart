@@ -16,6 +16,8 @@ import 'core/services/invite_links.dart';
 import 'core/services/push.dart';
 import 'ui/screens/room_screen.dart';
 import 'core/services/preferences.dart';
+import 'core/services/premium.dart';
+import 'data/admin.dart';
 import 'data/game_repository.dart';
 import 'firebase_options.dart';
 
@@ -55,6 +57,7 @@ Future<void> main() async {
   final invites = InviteLinks()..start();
   final repo = FirebaseGameRepository();
   final push = PushService(repo, prefs);
+  final premium = Premium(prefs, repo.watchEntitlement);
   final account = Account(
     FirebaseAccountBackend(),
     prefs,
@@ -64,7 +67,11 @@ Future<void> main() async {
         await repo.deletePushToken();
       } catch (_) {}
     },
-    afterUserChange: push.refresh,
+    // A different player id: its push token and its own Premium.
+    afterUserChange: () async {
+      await push.refresh();
+      await premium.restart();
+    },
   );
   // Tapping a "your turn" notification opens that game.
   push.openedRooms.listen((roomId) {
@@ -90,6 +97,8 @@ Future<void> main() async {
         invites: invites,
         push: push,
         account: account,
+        premium: premium,
+        admin: FirebaseAdminBackend(),
       ),
     ),
   );

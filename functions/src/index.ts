@@ -8,6 +8,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { getAuth } from "firebase-admin/auth";
 import * as account from "./game/account";
+import * as admin from "./game/admin";
 import * as push from "./game/push";
 import * as groups from "./game/groups";
 import * as publicTables from "./game/public";
@@ -49,7 +50,62 @@ function callable(name: string, op: Op) {
   });
 }
 
-export const createRoom = callable("createRoom", ops.createRoom);
+/** An owner-console operation: the caller must be an admin. */
+function adminCallable(name: string, op: (deps: ops.Deps, uid: string, data: unknown) => Promise<object>) {
+  return onCall({ cors: false }, async (req: CallableRequest) => {
+    const auth = req.auth;
+    if (!auth) throw new HttpsError("unauthenticated", "Sign in first.");
+    try {
+      const d = deps();
+      await admin.requireAdmin(d.db, { uid: auth.uid, token: auth.token });
+      return await op(d, auth.uid, req.data);
+    } catch (e) {
+      if (e instanceof GameError) throw new HttpsError(e.code, e.message);
+      if (e instanceof HttpsError) throw e;
+      logger.error(`${name} failed`, { uid: auth.uid, error: (e as Error).message });
+      throw new HttpsError("internal", "Something went wrong. Please try again.");
+    }
+  });
+}
+
+/** Firebase Auth lookups for the console's player search. */
+const findAuthUser: admin.FindAuthUser = async (by) => {
+  try {
+    const u = by.email ? await getAuth().getUserByEmail(by.email) : await getAuth().getUser(by.uid!);
+    return {
+      uid: u.uid,
+      email: u.email ?? u.providerData.find((p) => p.email)?.email,
+      displayName: u.displayName ?? u.providerData.find((p) => p.displayName)?.displayName,
+      anonymous: u.providerData.length === 0,
+      createdAt: u.metadata.creationTime,
+      lastSignInAt: u.metadata.lastSignInTime,
+    };
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === "auth/user-not-found" || code === "auth/invalid-uid" || code === "auth/invalid-email") return null;
+    throw e;
+  }
+};
+
+export const adminOverview = adminCallable("adminOverview", (d) => admin.overview(d));
+export const adminFindPlayer = adminCallable("adminFindPlayer", (d, _uid, data) => admin.findPlayer(d, findAuthUser, data));
+export const adminRecentPlayers = adminCallable("adminRecentPlayers", (d) => admin.recentPlayers(d));
+export const adminSetPremium = adminCallable("adminSetPremium", admin.setPremium);
+export const adminSetConfig = adminCallable("adminSetConfig", admin.setConfig);
+export const adminSendPush = adminCallable("adminSendPush", (d, uid, data) => admin.sendPush(d, getMessaging(), uid, data));
+export const checkIn = callable("checkIn", admin.checkIn);
+
+/** The evening "your daily chit is waiting" reminder (7:30 PM in India). */
+export const dailyReminder = onSchedule({ schedule: "30 19 * * *", timeZone: "Asia/Kolkata" }, async () => {
+  const result = await admin.dailyReminder(getFirestore(), getMessaging(), Date.now());
+  logger.info("dailyReminder", result);
+});
+
+export const createRoom = callable("createRoom", async (d, uid, data) => {
+  const result = await ops.createRoom(d, uid, data);
+  await admin.bump(d.db, d.now(), { rooms: 1 });
+  return result;
+});
 export const joinRoom = callable("joinRoom", ops.joinRoom);
 export const setReady = callable("setReady", ops.setReady);
 export const updateSettings = callable("updateSettings", ops.updateSettings);
@@ -101,18 +157,21 @@ export const deleteAccount = callable("deleteAccount", (d, uid) =>
 export const expireRooms = onSchedule({ schedule: "every 6 hours", timeZone: "Asia/Kolkata" }, async () => {
   const result = await ops.expireRooms(deps(), ROOM_TTL_HOURS * 3600 * 1000);
   logger.info("expireRooms", result);
-  // Abuse reports are kept for a year (see the privacy policy), then deleted.
+  // Abuse reports and feedback are kept for a year (see the privacy
+  // policy), then deleted.
   const db = getFirestore();
-  const old = await db
-    .collection("reports")
-    .where("at", "<", Timestamp.fromMillis(Date.now() - 365 * 24 * 3600 * 1000))
-    .limit(400)
-    .get();
-  if (!old.empty) {
-    const batch = db.batch();
-    old.docs.forEach((d) => batch.delete(d.ref));
-    await batch.commit();
-    logger.info("expired reports", { count: old.size });
+  for (const name of ["reports", "feedback"]) {
+    const old = await db
+      .collection(name)
+      .where("at", "<", Timestamp.fromMillis(Date.now() - 365 * 24 * 3600 * 1000))
+      .limit(400)
+      .get();
+    if (!old.empty) {
+      const batch = db.batch();
+      old.docs.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+      logger.info(`expired ${name}`, { count: old.size });
+    }
   }
 });
 
@@ -155,6 +214,11 @@ export const onRoomStatus = onDocumentWritten("rooms/{roomId}", async (event) =>
   const warned = push.warningPushes(before, after);
   if (warned.length > 0) await notify(event.params.roomId, () => warned);
   if (after.status === before?.status) return;
+  if (after.status === "finished") {
+    // Anonymous totals for the owner console: games finished, people in them.
+    const people = after.memberUids.filter((u) => !u.startsWith("bot_")).length;
+    await admin.bump(getFirestore(), Date.now(), { games: 1, players: people });
+  }
   if (after.status === "finished" && after.groupId) {
     try {
       await groups.recordGroupGame(getFirestore(), event.params.roomId, after, Date.now());

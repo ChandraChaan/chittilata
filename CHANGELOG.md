@@ -2,6 +2,34 @@
 
 All notable changes to Chittilata. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [2.9.0] — 2026-12-01
+
+A reason to open ChitPlay every day, an owner console, and the groundwork for Premium.
+
+### Added
+- **Daily chit and streak.** The home screen has a *Today* card: open one chit a day for free XP (10, 15, 20, 25, 30, 40, then 75 on day 7, and round again) and grow a 🔥 streak. Miss a day and it starts over. Three new badges for 3, 7 and 30 days.
+- **Daily Chit puzzle.** One movie a day, the same for everyone with the same movie list: guess it letter by letter with six lives. The release year appears as a hint after three wrong guesses. Solving pays up to 60 XP, and the result can be shared without giving the movie away. A *Movie buff* badge for 10 solved.
+- **Daily missions.** Three a day (the puzzle, plus two such as *Finish a game* or *Win a round*), each with XP to collect.
+- **Evening reminder.** One "your daily chit is waiting" notification at 7:30 PM India time, with its own switch in Settings → *Daily chit reminder*. It follows the main Notifications switch.
+- **The streak follows you.** With Google sign-in the streak is saved to the cloud profile. Guests who have a streak or a level to lose are offered sign-in on the Today screen (it can be closed for good).
+- **Send feedback** in Settings → About: an idea, a problem or a thank-you, straight to the developer.
+- **Announcements.** One line from the developer at the top of the home screen; closing it hides that text.
+- **Owner console** (for the developer). Seven taps on the version line in Settings, then an admin Google account: today's numbers and the last 14 days, players (find by ID or email, give or remove Premium, notify one player), a notification to everyone (counted first, confirmed, refused at night in India unless forced), an inbox of chat reports and feedback, and app settings (update prompts, announcement, evening reminder, Premium page). See [docs/ADMIN.md](docs/ADMIN.md).
+- **Premium groundwork.** A server-written entitlement (`entitlements/{uid}`) that today only an admin can grant. Premium doubles the daily chit's XP, adds a streak shield (one missed day forgiven per week) and shows a 👑. The Premium page stays hidden until it is switched on from the console; buying Premium is not in the app yet.
+- Settings → About shows your **Player ID** (tap to copy), to quote when asking for help.
+- Profile shows your best streak and Daily Chits solved.
+
+### Changed
+- `config/app` is now saved from the owner console (`adminSetConfig`) and gained `announcement`, `premium` and `dailyPush`.
+- The server keeps **anonymous daily totals** (`metrics/{day}`: app opens, rooms, finished games, people in them, opens per app build). Nothing about who is stored. The app reports "opened today" at most once a day.
+- Chat reports can now be read and marked handled by an admin in the console (before: only in the Firebase console). Players still can't read them.
+- Deleting an account also deletes its Premium entitlement.
+- Privacy policy and Data safety answers cover feedback, the daily totals, the reminder and announcement notifications, and Premium.
+
+### Deploy notes
+- Deploy **rules and functions before releasing the app**: `firebase deploy --only functions,firestore:rules`. Older app versions keep working with the new rules.
+- Make yourself an admin once: `cd functions && node scripts/set-admin.mjs you@example.com` (after signing in to the app with that Google account).
+
 ## [2.8.0] — 2026-11-19
 
 ### Added

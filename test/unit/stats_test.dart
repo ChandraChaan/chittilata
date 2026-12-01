@@ -44,7 +44,7 @@ void main() {
     const recorded = {
       'games', 'roundWins', 'kings', 'queens', 'hatTricks', 'kingRounds', //
       'botWins', 'bigTables', 'chats', 'nudges', 'nightGames',
-      'festivalGames',
+      'festivalGames', 'bestStreak', 'puzzles',
     };
     for (final b in achievements) {
       expect(recorded, contains(b.stat), reason: b.id);

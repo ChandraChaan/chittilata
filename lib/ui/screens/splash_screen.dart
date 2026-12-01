@@ -48,6 +48,7 @@ class _SplashScreenState extends State<SplashScreen>
     }
     // Signed in with Google: keep the cloud profile in step from now on.
     s.account?.start();
+    s.premium?.start();
     if (!mounted) return;
     final nav = Navigator.of(context);
     if (!s.prefs.onboarded) {

@@ -5,8 +5,10 @@ import 'core/services/feedback.dart';
 import 'core/services/invite_links.dart';
 import 'core/services/push.dart';
 import 'core/services/preferences.dart';
+import 'core/services/premium.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/festivals.dart';
+import 'data/admin.dart';
 import 'data/game_repository.dart';
 import 'ui/screens/splash_screen.dart';
 import 'ui/widgets/update_gate.dart';
@@ -20,6 +22,8 @@ class AppServices {
     InviteLinks? invites,
     this.push,
     this.account,
+    this.premium,
+    this.admin,
   }) : invites = invites ?? InviteLinks();
   final GameRepository repo;
   final Preferences prefs;
@@ -32,6 +36,16 @@ class AppServices {
   /// Optional Google sign-in and the cloud profile. Null in tests that don't
   /// cover accounts (the account section is then hidden).
   final Account? account;
+
+  /// The player's Premium entitlement. Null in tests that don't cover it
+  /// (nobody is Premium then).
+  final Premium? premium;
+
+  /// The owner console's backend. Null in tests that don't cover it (the
+  /// hidden entry point then does nothing).
+  final AdminBackend? admin;
+
+  bool get isPremium => premium?.active ?? false;
 }
 
 /// For opening a room from a tapped notification.

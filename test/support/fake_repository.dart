@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chittilata/data/app_config.dart';
 import 'package:chittilata/data/charades.dart';
 import 'package:chittilata/data/chat.dart';
+import 'package:chittilata/data/entitlement.dart';
 import 'package:chittilata/data/game_repository.dart';
 import 'package:chittilata/data/groups.dart';
 import 'package:chittilata/data/models.dart';
@@ -212,6 +213,27 @@ class FakeGameRepository implements GameRepository {
   Future<void> savePushToken(String token) async => pushToken = token;
   @override
   Future<void> deletePushToken() async => pushToken = null;
+
+  final entitlements = StreamController<Entitlement>.broadcast();
+  Entitlement entitlement = Entitlement.none;
+  @override
+  Stream<Entitlement> watchEntitlement() =>
+      _seeded(entitlements.stream, entitlement);
+
+  @override
+  Future<void> checkIn(int build) => _record('checkIn');
+
+  /// Feedback sent through [sendFeedback], newest last.
+  final feedback = <({String kind, String text})>[];
+  @override
+  Future<void> sendFeedback({
+    required String kind,
+    required String text,
+    required int build,
+  }) async {
+    await _record('feedback:$kind');
+    feedback.add((kind: kind, text: text));
+  }
 
   final appConfig = StreamController<AppConfig>.broadcast();
   AppConfig config = AppConfig.none;

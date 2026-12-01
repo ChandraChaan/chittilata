@@ -130,6 +130,8 @@ class Account extends ChangeNotifier {
         badges: merged.badges,
         seen: merged.seen,
         history: merged.history,
+        dailyLast: merged.dailyLast,
+        dailyStreak: merged.dailyStreak,
       );
     } catch (e) {
       _identityChanged |= preferMine;
