@@ -3,12 +3,16 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'daily.dart';
 import 'stats.dart';
 
 /// Device-local preferences and history. Nothing here is game-authoritative.
 class Preferences extends ChangeNotifier {
-  Preferences(this._p);
+  Preferences(this._p, {DateTime Function()? now}) : now = now ?? DateTime.now;
   final SharedPreferences _p;
+
+  /// The clock the daily streak uses (tests move it).
+  final DateTime Function() now;
 
   static Future<Preferences> load() async =>
       Preferences(await SharedPreferences.getInstance());
@@ -38,6 +42,17 @@ class Preferences extends ChangeNotifier {
   /// Games, wins, XP and badges (synced when signed in with Google).
   late final stats = PlayerStats(_p, onChange: () => onProfileChanged?.call());
 
+  /// The daily chit streak, missions and movie puzzle.
+  late final daily = DailyProgress(
+    _p,
+    stats,
+    now: now,
+    onChange: () {
+      notifyListeners();
+      onProfileChanged?.call();
+    },
+  );
+
   /// Takes a merged cloud profile without triggering another sync.
   void applyProfile({
     required String? name,
@@ -46,12 +61,15 @@ class Preferences extends ChangeNotifier {
     required Set<String> badges,
     required List<String> seen,
     required List<MatchRecord> history,
+    String? dailyLast,
+    int dailyStreak = 0,
   }) {
     if (name != null && name.isNotEmpty) {
       _p.setString('playerName', name);
       avatar == null ? _p.remove('avatar') : _p.setString('avatar', avatar);
     }
     stats.replace(counters: counters, badges: badges, seen: seen);
+    daily.applyStreak(last: dailyLast, streak: dailyStreak);
     _saveHistory(history);
     notifyListeners();
   }
@@ -61,6 +79,9 @@ class Preferences extends ChangeNotifier {
   /// as sound and theme stay.
   void clearProfile({bool identity = false}) {
     stats.clear();
+    daily.clear();
+    _p.remove('premiumUntil');
+    _p.remove('premium');
     _p.remove('history');
     _p.remove('activeRoomId');
     if (identity) {
@@ -81,6 +102,10 @@ class Preferences extends ChangeNotifier {
 
   bool get notifications => _p.getBool('notifications') ?? true;
   set notifications(bool v) => _set('notifications', v);
+
+  /// The evening "your daily chit is waiting" notification.
+  bool get dailyReminder => _p.getBool('dailyReminder') ?? true;
+  set dailyReminder(bool v) => _set('dailyReminder', v);
 
   bool get haptics => _p.getBool('haptics') ?? true;
   set haptics(bool v) => _set('haptics', v);
@@ -146,6 +171,34 @@ class Preferences extends ChangeNotifier {
     _p.setString('festival', v);
     notifyListeners();
   }
+
+  /// The last Premium status seen from the server (so it holds offline).
+  /// [premiumUntil] is null for "no end date".
+  bool get premiumCached => _p.getBool('premium') ?? false;
+  DateTime? get premiumUntilCached {
+    final ms = _p.getInt('premiumUntil');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  void cachePremium({required bool premium, DateTime? until}) {
+    _p.setBool('premium', premium);
+    until == null
+        ? _p.remove('premiumUntil')
+        : _p.setInt('premiumUntil', until.millisecondsSinceEpoch);
+  }
+
+  /// The announcement the player closed (so it doesn't come back).
+  String? get dismissedAnnouncement => _p.getString('dismissedAnnouncement');
+  set dismissedAnnouncement(String? v) {
+    v == null
+        ? _p.remove('dismissedAnnouncement')
+        : _p.setString('dismissedAnnouncement', v);
+    notifyListeners();
+  }
+
+  /// The "save your progress" sign-in card was closed.
+  bool get signInNudgeDismissed => _p.getBool('signInNudgeDismissed') ?? false;
+  set signInNudgeDismissed(bool v) => _set('signInNudgeDismissed', v);
 
   /// The room this device was last in, used to resume after a restart.
   String? get activeRoomId => _p.getString('activeRoomId');

@@ -68,11 +68,13 @@ Paper-chit games like *Chittilu Aata* (చిట్టిలాట) and *Raja Ra
 - 🔁 **Reconnect and resume.** Close the app mid-round and come back to exactly where you were. Changed phones? Watch the game and ask the host for your seat back.
 - 🤖 **Practice with bots**, 🌐 **quick match** with players online, and 📨 **invites** that open the app straight into the room: share a link, send it to a contact on WhatsApp or SMS (no contacts permission), or show a QR code to friends at the table.
 - 🔔 **Turn notifications** when the app is closed, never while you're watching the game.
+- 🔥 **Something new every day.** Open a daily chit for free XP and keep a streak going, guess the day's movie in the Daily Chit puzzle (six lives, a shareable result), and collect three daily missions.
 - 😀 **Profiles, levels and badges**, 👥 **friend groups** with a monthly leaderboard, and 🪔 **festival themes** for Sankranti, Ugadi and Diwali.
 - 🤝 **Ties handled gracefully.** Tied for King? Vote for a tie-breaker round or share the crown.
 - 🎵 **Sound, music and haptics.** A festive menu theme and in-game groove, crisp button clicks, whooshes, chimes and a victory fanfare, plus vibration patterns for your turn and wins. Each has its own switch in Settings.
 - 🎨 **Polished, responsive UI.** A night-sky theme with gold 3D buttons, light and dark modes, confetti and round reveals, and a history of past games. Every screen is tested on small phones, tablets and up to 200% text size.
-- ⬆️ **Update prompts.** One setting in Firestore can show an optional "New version available" card or block very old builds, using Google Play's in-app update.
+- ⬆️ **Update prompts.** One setting can show an optional "New version available" card or block very old builds, using Google Play's in-app update.
+- 🛠️ **Owner console.** A hidden, admin-only screen in the app: daily numbers, players, notifications, an inbox of reports and feedback, and app settings. Everything is enforced by security rules and admin-checked functions ([docs/ADMIN.md](docs/ADMIN.md)).
 
 ## How it stays cheat-proof
 
@@ -145,8 +147,8 @@ node scripts/bots.mjs --create --count 4 --rounds 2              # headless game
 ```
 lib/                   Flutter app (core/ theme + services, data/ models + repository, game/ controller, ui/)
 functions/src/engine   Pure TypeScript game rules (deal, exchange, characters, scoring, kingqueen)
-functions/src/game     Firestore transactions behind each callable (ops.ts, kq.ts, charades.ts, groups.ts, public.ts) and push triggers (push.ts)
-functions/scripts      bots.mjs: scripted bot players for end-to-end runs
+functions/src/game     Firestore transactions behind each callable (ops.ts, kq.ts, charades.ts, groups.ts, public.ts), push triggers (push.ts) and the owner console (admin.ts)
+functions/scripts      bots.mjs: scripted bot players for end-to-end runs; set-admin.mjs: grant or remove console access
 firestore.rules        Least-privilege security rules
 hosting/public         Invite-link pages and Android App Links (assetlinks.json)
 test/, functions/test  Flutter tests, engine tests, emulator security and integration tests
@@ -156,7 +158,7 @@ docs/                  Rules, architecture, store assets, media
 ## Documentation
 
 - **Players:** [How to play](docs/HOW_TO_PLAY.md) · [Movie Chits rules](docs/GAME_RULES.md) · [King & Queen rules and state model](docs/KING_QUEEN_RULES.md) · [Dumb Charades rules](docs/CHARADES_RULES.md) · [Video walkthrough](docs/media/chittilata-how-to-play.mp4)
-- **Developers:** [Architecture & security](docs/ARCHITECTURE.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) · [Changelog](CHANGELOG.md)
+- **Developers:** [Architecture & security](docs/ARCHITECTURE.md) · [Owner console](docs/ADMIN.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) · [Changelog](CHANGELOG.md)
 - **Store:** [Play submission guide](docs/store/PLAY_SUBMISSION.md) · [Listing](docs/store/LISTING.md) · [Data Safety](docs/store/DATA_SAFETY.md) · [Privacy policy](docs/PRIVACY_POLICY.md)
 
 ## Contributing

@@ -8,9 +8,15 @@ import 'preferences.dart';
 
 /// "Your turn" and nudge notifications. The server only sends them while
 /// this phone isn't showing the game; this class just registers the phone.
+/// It also follows two topics: [topicAll] for the developer's rare
+/// announcements and [topicDaily] for the evening "your daily chit is
+/// waiting" reminder, which has its own switch in Settings.
 // Registration tokens (not the newer installation-ID API) because the server
 // sends with firebase-admin's token-based sendEach.
 // ignore_for_file: deprecated_member_use
+
+const topicAll = 'all';
+const topicDaily = 'daily';
 
 class PushService {
   PushService(this._repo, this._prefs, {FirebaseMessaging? messaging})
@@ -37,8 +43,32 @@ class PushService {
       _refresh ??= _fm.onTokenRefresh.listen(
         (t) => _repo.savePushToken(t).catchError((_) {}),
       );
+      await _syncTopics();
     } catch (e) {
       debugPrint('push unavailable: $e');
+    }
+  }
+
+  Future<void> _syncTopics() async {
+    await _fm.subscribeToTopic(topicAll);
+    _prefs.dailyReminder
+        ? await _fm.subscribeToTopic(topicDaily)
+        : await _fm.unsubscribeFromTopic(topicDaily);
+  }
+
+  /// Settings switch for the evening reminder. Turning it on asks for the
+  /// notification permission if it was never asked.
+  Future<void> setDailyReminder(bool on) async {
+    _prefs.dailyReminder = on;
+    if (!_prefs.notifications) return;
+    try {
+      if (on && !_asked) {
+        await enable();
+      } else {
+        await _syncTopics();
+      }
+    } catch (e) {
+      debugPrint('daily reminder switch failed: $e');
     }
   }
 
@@ -73,6 +103,7 @@ class PushService {
       }
       final token = await _fm.getToken();
       if (token != null) await _repo.savePushToken(token);
+      await _syncTopics();
     } catch (e) {
       debugPrint('push refresh failed: $e');
     }

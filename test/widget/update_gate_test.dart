@@ -57,10 +57,12 @@ void main() {
     expect(find.text('Update required'), findsOneWidget);
     expect(find.text('Big fixes.'), findsOneWidget);
     expect(find.text('Update now'), findsOneWidget);
-    // The home screen underneath can't be used.
-    await tester.tap(find.text('Join with a code'), warnIfMissed: false);
+    // The home screen underneath can't be used. (The settings button sits
+    // in a corner the update page leaves empty, so the tap can only land
+    // on the blocked home screen.)
+    await tester.tap(find.byTooltip('Settings'), warnIfMissed: false);
     await tester.pumpAndSettle();
-    expect(find.text('Join a room'), findsNothing);
+    expect(find.text('Sound effects'), findsNothing);
 
     // Lowering the requirement (or installing the update) lets them in.
     repo.appConfig.add(const AppConfig(minBuild: 6));

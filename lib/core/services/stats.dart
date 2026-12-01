@@ -119,6 +119,38 @@ const achievements = [
     'festivalGames',
     1,
   ),
+  Achievement(
+    'streak_3',
+    '🔥',
+    'Warming up',
+    'Open your daily chit 3 days in a row',
+    'bestStreak',
+    3,
+  ),
+  Achievement(
+    'streak_7',
+    '🌟',
+    'A whole week',
+    'Keep a 7-day streak',
+    'bestStreak',
+    7,
+  ),
+  Achievement(
+    'streak_30',
+    '💎',
+    'Unstoppable',
+    'Keep a 30-day streak',
+    'bestStreak',
+    30,
+  ),
+  Achievement(
+    'puzzler',
+    '🧩',
+    'Movie buff',
+    'Solve 10 Daily Chit puzzles',
+    'puzzles',
+    10,
+  ),
 ];
 
 /// Every counter the game records. The cloud profile (`users/{uid}`) only
@@ -137,6 +169,10 @@ const counterKeys = {
   'nudges',
   'nightGames',
   'festivalGames',
+  'dailyClaims',
+  'bestStreak',
+  'puzzles',
+  'missions',
 };
 
 /// How many "already counted" keys are remembered.

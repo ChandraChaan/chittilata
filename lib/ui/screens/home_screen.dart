@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app.dart';
+import '../../core/services/app_updater.dart';
 import '../../core/services/feedback.dart';
 import '../../core/services/invite_links.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/festivals.dart';
+import '../../data/app_config.dart';
 import '../../data/game_repository.dart';
 import '../../data/models.dart';
 import '../widgets/common.dart';
 import '../widgets/movie_list_picker.dart';
 import '../widgets/paper_card.dart';
+import '../widgets/today_panel.dart';
 import 'groups_screen.dart';
 import 'history_screen.dart';
 import 'onboarding_screen.dart';
@@ -48,6 +51,19 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     final route = ModalRoute.of(context);
     if (route != null) routeObserver.subscribe(this, route);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onInvite());
+    _config = s.repo.watchAppConfig();
+    _checkIn();
+  }
+
+  late Stream<AppConfig> _config;
+
+  /// Once a day: tells the server the app was opened (an anonymous count).
+  void _checkIn() {
+    final s = Services.read(context);
+    if (!s.prefs.daily.takeCheckIn()) return;
+    AppUpdater.currentBuild()
+        .then((build) => s.repo.checkIn(build ?? 0))
+        .catchError((_) {});
   }
 
   @override
@@ -59,8 +75,13 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   }
 
   /// Back on the home screen after a game: join an invite that came in.
+  /// A new day may have started meanwhile, so the daily card is redrawn.
   @override
-  void didPopNext() => _onInvite();
+  void didPopNext() {
+    _onInvite();
+    _checkIn();
+    if (mounted) setState(() {});
+  }
 
   /// An invite link was opened. Joins straight away when we know the
   /// player's name and nothing else is on screen.
@@ -248,6 +269,13 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                           ),
                         ),
                       ),
+                    StreamBuilder<AppConfig>(
+                      stream: _config,
+                      builder: (context, snap) =>
+                          _Announcement(text: snap.data?.announcement),
+                    ),
+                    const SizedBox(height: Space.md),
+                    const TodayCard(),
                     const SizedBox(height: Space.lg),
                     const _Hero(),
                     const SizedBox(height: Space.xl),
@@ -376,6 +404,56 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The developer's one-line announcement; closing it hides that text.
+class _Announcement extends StatelessWidget {
+  const _Announcement({required this.text});
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) {
+    final prefs = Services.of(context).prefs;
+    final t = text;
+    final c = context.colors;
+    return ListenableBuilder(
+      listenable: prefs,
+      builder: (context, _) {
+        if (t == null || prefs.dismissedAnnouncement == t) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: Space.md),
+          child: Panel(
+            padding: const EdgeInsets.fromLTRB(Space.md, Space.xs, 0, Space.xs),
+            child: Row(
+              children: [
+                const ExcludeSemantics(
+                  child: Text('📣', style: TextStyle(fontSize: 20)),
+                ),
+                const SizedBox(width: Space.sm),
+                Expanded(
+                  child: Text(
+                    t,
+                    style: TextStyle(
+                      color: c.onSurface,
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => prefs.dismissedAnnouncement = t,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -622,10 +700,11 @@ class _ProfileChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final prefs = Services.of(context).prefs;
+    final s = Services.of(context);
+    final prefs = s.prefs;
     final c = context.colors;
     return ListenableBuilder(
-      listenable: prefs,
+      listenable: Listenable.merge([prefs, s.premium]),
       builder: (context, _) => Semantics(
         button: true,
         label: 'Your profile, level ${prefs.stats.level}',
@@ -651,7 +730,7 @@ class _ProfileChip extends StatelessWidget {
                 const SizedBox(width: Space.sm),
                 Flexible(
                   child: Text(
-                    'Lv ${prefs.stats.level}',
+                    '${s.isPremium ? '👑 ' : ''}Lv ${prefs.stats.level}',
                     maxLines: 1,
                     overflow: TextOverflow.fade,
                     softWrap: false,

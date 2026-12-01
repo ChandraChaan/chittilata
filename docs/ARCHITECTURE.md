@@ -30,7 +30,9 @@ Android app (Flutter)                Firebase project: chittilata-game (asia-sou
 | `lib/data/` | Firestore document models and `GameRepository` (Firebase and fake implementations). |
 | `lib/game/room_controller.dart` | Live subscriptions, server-aligned clock, late-player state (buzz, nudge, play for), reveal claims, quick chat, feedback triggers. |
 | `lib/ui/` | Screens, design-system widgets, rules content. |
-| `lib/core/` | Theme tokens, preferences, sound/haptics. |
+| `lib/core/` | Theme tokens, preferences, sound/haptics, the daily streak/missions/puzzle, Premium. |
+| `functions/src/game/admin.ts` | Owner console operations, daily totals, the evening reminder. |
+| `lib/data/admin.dart`, `lib/ui/screens/admin_screen.dart` | The owner console in the app. |
 | `functions/scripts/bots.mjs` | Bot players for end-to-end testing against the real backend. |
 | `tool/` | Sound synthesis and brand-asset sources. |
 
@@ -49,7 +51,13 @@ Android app (Flutter)                Firebase project: chittilata-game (asia-sou
 | `groups/{id}`, `groups/{id}/seasons/{YYYY-MM}` | group members | friend group (name, code, members) and each month's points/games/titles; written by the server |
 | `groupCodes/*` | nobody (server only) | group code → group index |
 | `pushTokens/{uid}` | nobody (owner may write/delete) | this phone's FCM token |
-| `config/app` | everyone | `minBuild` / `latestBuild` for update prompts |
+| `config/app` | everyone | `minBuild` / `latestBuild` for update prompts, `announcement`, `premium`, `dailyPush`; written by `adminSetConfig` |
+| `entitlements/{uid}` | that player, admins | Premium: `premium`, `until`, `source`; server-written |
+| `feedback/{id}` | admins (create-only for players) | what a player sent from Settings |
+| `reports/{id}` | admins (create-only for players) | chat reports |
+| `metrics/{YYYY-MM-DD}` | admins | anonymous daily totals: `active`, `rooms`, `games`, `players`, `builds.{n}` |
+| `campaigns/*`, `adminLog/*` | admins | notifications sent and admin actions; server-written |
+| `admins/{uid}` | that player | who is an admin (with the `admin` sign-in claim); never client-writable |
 
 **Spectators** (people who joined after the start, in `spectatorUids`) can read the room, rounds, presence and chat, never hands, roles or cards. **Bots** have server-made uids starting with `bot_`; their moves go through the same "play for" operations (allowed `BOT_THINK_MS` after a move opens) and are driven by the people's phones. **Push notifications** are sent by Firestore triggers only to players whose app isn't showing the game (no fresh foreground heartbeat). **Public quick-match** rooms (`public: true`) start when everyone is ready or after a countdown, with bots filling seats.
 
@@ -112,6 +120,25 @@ Clients run a 250 ms ticker for the UI. Past a deadline, the late player's phone
 ## Quick chat
 
 `rooms/{id}/chat/{uid}` holds each member's latest message: `{id, kind: emoji|phrase|nudge|text, code, to, at, text?}`, and `rooms/{id}/messages/{id}` the history (written in the same batch). Members write only their own doc, `code` must be a preset code, `text` (kind `text` only) is 1–80 characters and only from a seated player at a non-public table, `to` must be a member, `at` must be server time, and rules allow one write per second. Text is masked for abusive words by `maskChatText` on the sender's and every receiver's phone. Players can mute others (device-local) or file a report: `reports/{id}` `{reporter, roomId, target, targetName, messageId, text, reason, at}` is create-only for someone in that room and unreadable from the app; review reports in the Firebase console. Codes map to emojis and Telugu/English phrases in `lib/data/chat.dart`; unknown codes from newer apps are ignored. Docs are deleted with the room.
+
+## The daily habit
+
+Everything daily is computed on the phone from the date (`lib/core/services/daily.dart`), so it works offline and costs the server nothing.
+
+- **Streak and daily chit.** `dailyLast` and `dailyStreak` in preferences. Opening today's chit adds XP through `PlayerStats.record('daily:<day>', …)`, the same once-per-key path game XP uses, so a chit can't be counted twice, even across phones. The streak is 0 again once a whole day was missed. With Google sign-in it is stored as `users/{uid}.daily = {last, streak}`; on merge, the copy that opened a chit most recently wins, and `bestStreak` is an ordinary max-merged counter.
+- **Missions.** Three a day, chosen from the date. Progress is today's stat counters minus a snapshot taken the first time the day is looked at.
+- **Daily Chit puzzle.** `dailyMovie(day, list)` picks from `lib/data/daily_movies.dart` (a copy of the server catalogue) with a small deterministic shuffle, so everyone with the same movie list gets the same movie and no title repeats until the list is used up. The movie is pinned for the day on first view.
+- **Reminder.** Phones with notifications on follow the FCM topics `all` and (unless switched off) `daily`. The scheduled function `dailyReminder` sends one message to `daily` at 7:30 PM India time unless `config/app.dailyPush` is false.
+
+## Premium
+
+`entitlements/{uid}` is the source of truth and only the server writes it (`adminSetPremium` today; Google Play purchase verification would write the same document later). The app listens to its own document (`Premium` in `lib/core/services/premium.dart`) and caches the answer for offline use. What it unlocks today is local and cosmetic (double daily XP, a streak shield, a crown), so there is nothing to cheat by faking it. The Premium page is hidden from players without Premium until `config/app.premium` is true.
+
+## Owner console
+
+See [ADMIN.md](ADMIN.md). An admin is a signed-in Google player with the `admin` custom claim or a document at `admins/{uid}`. `firestore.rules` (`isAdmin()`) lets an admin read reports, feedback, metrics, campaigns, the admin log, profiles and entitlements, and mark reports and feedback as handled. Everything else goes through admin-checked callables in `functions/src/game/admin.ts`: `adminOverview`, `adminFindPlayer`, `adminRecentPlayers`, `adminSetPremium`, `adminSetConfig`, `adminSendPush`. An admin has no extra access to rooms, hands or roles.
+
+Anonymous daily totals live in `metrics/{day}` (India time): `checkIn` (called by each phone at most once a day) adds to `active` and `builds.{n}`, `createRoom` adds to `rooms`, and a room reaching `finished` adds to `games` and `players`. No user or device ID is stored.
 
 ## Reliability
 

@@ -6,13 +6,16 @@ import 'package:chittilata/data/app_config.dart';
 import 'package:chittilata/data/charades.dart';
 import 'package:chittilata/data/models.dart';
 import 'package:chittilata/data/groups.dart';
+import 'package:chittilata/ui/screens/daily_puzzle_screen.dart';
 import 'package:chittilata/ui/screens/groups_screen.dart';
 import 'package:chittilata/ui/screens/history_screen.dart';
 import 'package:chittilata/ui/screens/home_screen.dart';
 import 'package:chittilata/ui/screens/onboarding_screen.dart';
+import 'package:chittilata/ui/screens/premium_screen.dart';
 import 'package:chittilata/ui/screens/profile_screen.dart';
 import 'package:chittilata/ui/screens/room_screen.dart';
 import 'package:chittilata/ui/screens/settings_screen.dart';
+import 'package:chittilata/ui/widgets/today_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,6 +99,17 @@ final scenes = <String, Widget Function(FakeGameRepository)>{
       kings: {'me': 11},
     );
     return const GroupScreen(groupId: 'g1');
+  },
+  'today': (_) => const TodayScreen(),
+  'daily chit': (_) => const DailyPuzzleScreen(),
+  'premium': (_) => const PremiumScreen(),
+  'home with an announcement': (r) {
+    r.config = const AppConfig(
+      announcement:
+          'Sankranti special: kites, new movie lists and double XP all '
+          'week for everyone at the table!',
+    );
+    return const HomeScreen();
   },
   'history': (_) => const HistoryScreen(),
   'how to play (movie)': (_) => const OnboardingScreen(),

@@ -21,10 +21,14 @@ These answers are based on the code in this repository (Firebase Auth anonymous 
 | Messages → **Other in-app messages** (preset emojis, phrases and nudges, plus short typed messages of up to 80 characters between seated players in rooms of friends; chat history kept with the room) | Yes | No | Optional | App functionality |
 | App activity → **Other user-generated content** (abuse reports: reported player's ID and name, the message, the reason) | Yes | No | Optional | App functionality (safety) |
 | App activity → **Other user-generated content** (avatar emoji, friend group names and monthly results) | Yes | No | Optional | App functionality |
-| Device or other IDs → **Push notification token** (Firebase Cloud Messaging) | Yes | No | Optional (only if notifications are allowed) | App functionality |
+| App activity → **Other user-generated content** (feedback the player chooses to send: the text, its kind, their user ID and app version) | Yes | No | Optional | App functionality, Developer communications |
+| App activity → **App interactions** (once a day the app reports "opened", with its version; the server stores only a daily count, with no user or device ID. With Google sign-in the cloud profile also holds the daily streak) | Yes | No | Required | Analytics |
+| Device or other IDs → **Push notification token** (Firebase Cloud Messaging; also used for one optional evening reminder and rare announcements) | Yes | No | Optional (only if notifications are allowed) | App functionality, Developer communications |
 | App info & performance → **Crash logs** | Yes | No | Required | Analytics (crash diagnostics) |
 | App info & performance → **Diagnostics** (device model, OS, app version) | Yes | No | Required | Analytics (crash diagnostics) |
 | Device or other IDs → **Firebase installation ID** | Yes | No | Required | Analytics (crash diagnostics) |
+
+Premium status (`entitlements/{uid}`: on or off, an end date, its source) is tied to the user ID and counts under **App activity → Other actions**. There are no in-app purchases yet; add **Financial info → Purchase history** when buying Premium ships.
 
 Not collected: location, contacts (the *Contact* invite uses Android's system picker; the one number chosen is used on the device only to open WhatsApp/SMS and never leaves it, so it is not "collected"), photos/videos, audio, files, calendar, messages, health, financial info, web browsing, advertising ID.
 

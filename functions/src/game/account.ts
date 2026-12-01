@@ -10,8 +10,8 @@ export type RemoveAuthUser = (uid: string) => Promise<void>;
 /**
  * "Delete my account and data" (and switching a guest to an existing Google
  * player): takes [uid] out of every room and group it is in, removes its
- * name from those groups, deletes its cloud profile (`users/{uid}`) and push
- * token, then the sign-in itself. Finished rooms keep the name in past
+ * name from those groups, deletes its cloud profile (`users/{uid}`), push
+ * token and Premium entitlement, then the sign-in itself. Finished rooms keep the name in past
  * results until they expire (see the privacy policy). Safe to repeat.
  */
 export async function deleteAccount(deps: Deps, uid: string, removeAuthUser: RemoveAuthUser) {
@@ -43,6 +43,7 @@ export async function deleteAccount(deps: Deps, uid: string, removeAuthUser: Rem
   }
   await db.collection("users").doc(uid).delete();
   await db.collection("pushTokens").doc(uid).delete();
+  await db.collection("entitlements").doc(uid).delete();
   await removeAuthUser(uid);
   logger.info("deleteAccount", { rooms: rooms.size, groups: groups.size, failed });
   return { ok: true, rooms: rooms.size, groups: groups.size };

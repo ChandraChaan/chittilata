@@ -24,7 +24,17 @@ class MainActivity : FlutterActivity() {
                 "Your turn",
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply { description = "Your turn, nudges and new rounds in games you're playing" }
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
+            // The evening daily-chit reminder and rare announcements: quieter,
+            // and separately mutable in the system settings.
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    "news",
+                    "Daily chit and news",
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply { description = "The daily chit reminder and occasional ChitPlay news" },
+            )
         }
     }
 
