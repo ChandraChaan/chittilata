@@ -64,13 +64,13 @@ describe("who is an admin", () => {
 
 describe("daily counts", () => {
   it("a check-in adds to today's total and to its app build, in India time", async () => {
-    await admin.checkIn(deps(), "alice", { build: 14 });
+    await admin.checkIn(deps(), "alice", { build: 14 }, true);
     await admin.checkIn(deps(), "bob", { build: 14 });
     await admin.checkIn(deps(), "carol", { build: 13 });
     await admin.checkIn(deps(), "dave", { build: "nonsense" });
     await admin.bump(db, clock, { games: 1, players: 4 });
     const day = (await db.doc("metrics/2026-12-01").get()).data()!;
-    expect(day).toMatchObject({ active: 4, games: 1, players: 4, builds: { "14": 2, "13": 1 } });
+    expect(day).toMatchObject({ active: 4, verified: 1, games: 1, players: 4, builds: { "14": 2, "13": 1 } });
     // Nothing about who checked in is kept.
     expect(JSON.stringify(day)).not.toContain("alice");
     clock = Date.UTC(2026, 11, 1, 18, 31); // past midnight in India
@@ -93,7 +93,7 @@ describe("daily counts", () => {
     await admin.checkIn(deps(), "alice", { build: 14 });
     const o = await admin.overview(deps());
     expect(o).toMatchObject({ users: 1, pushTokens: 1, lobbies: 1, playing: 2, reportsOpen: 1, feedbackNew: 1, premium: 1 });
-    expect(o.days).toEqual([{ day: "2026-12-01", active: 1, rooms: 0, games: 0, players: 0 }]);
+    expect(o.days).toEqual([{ day: "2026-12-01", active: 1, verified: 0, rooms: 0, games: 0, players: 0 }]);
   });
 });
 
@@ -148,6 +148,7 @@ describe("app settings", () => {
       announcement: "Diwali tables tonight",
       premium: true,
       dailyPush: true,
+      enforceAppCheck: false,
     });
   });
 
@@ -157,6 +158,19 @@ describe("app settings", () => {
     await expect(admin.setConfig(deps(), "boss", { latestBuild: 1.5 })).rejects.toMatchObject({ code: "invalid-argument" });
     await expect(admin.setConfig(deps(), "boss", { updateUrl: "http://example.com" })).rejects.toMatchObject({ code: "invalid-argument" });
     expect((await db.doc("config/app").get()).exists).toBe(false);
+  });
+});
+
+describe("requiring the genuine app", () => {
+  it("is off until switched on from the console, and can be switched off again", async () => {
+    const { loadEnforcement } = await import("../../src/game/appcheck");
+    const required = loadEnforcement(db);
+    expect(await required()).toBe(false);
+    await admin.setConfig(deps(), "boss", { enforceAppCheck: true });
+    expect(await required()).toBe(true);
+    // Anything but a real true leaves it off.
+    await admin.setConfig(deps(), "boss", { enforceAppCheck: "true" });
+    expect(await required()).toBe(false);
   });
 });
 

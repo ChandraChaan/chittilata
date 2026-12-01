@@ -40,7 +40,7 @@ The account must have signed in to the app with Google once. Then tap **Check ag
 | **Players** | Recently active signed-in players; find anyone by Player ID or Google email. For a player: give Premium for 30 days, a year or with no end date, remove it, or send them a notification | `adminRecentPlayers`, `adminFindPlayer`, `adminSetPremium`, `adminSendPush` |
 | **Send** | A notification to every phone with notifications on. It counts the phones first and asks before sending. Between 9 PM and 7 AM India time it asks once more. Past sends are listed | `adminSendPush` (FCM topic `all`), `campaigns/*` |
 | **Inbox** | Chat reports and feedback, newest first. Copy the sender's Player ID, mark as handled, reopen | reads `reports`, `feedback`; updates only `status` and `note` |
-| **Settings** | Announcement line on the home screen, evening reminder on/off, show the Premium page, latest build, minimum build, update message, update link | `adminSetConfig` → `config/app` |
+| **Settings** | Announcement line on the home screen, evening reminder on/off, show the Premium page, only allow the real app (App Check), latest build, minimum build, update message, update link | `adminSetConfig` → `config/app` |
 
 Every grant, config change and notification is written to `adminLog` or `campaigns` with the admin's ID and the time.
 
@@ -61,6 +61,21 @@ Every grant, config change and notification is written to `adminLog` or `campaig
 - `games`, `players`: games finished and the people in them (bots not counted)
 
 No user or device ID is stored with them.
+
+## Only allowing the real app (App Check)
+
+From 2.10.0 the app sends an App Check token (Play Integrity) with every call. The server always verifies it, but only **requires** it when **Settings → Only allow the real app** is on (`config/app.enforceAppCheck`).
+
+Before switching it on:
+
+1. In Overview, **Verified today** should be close to **Opened today**. The gap is phones on versions before 2.10.0 and copies not installed from Google Play; they will be told to update and can't play.
+2. Set **Minimum build** to 15 as well, so those phones see the "Update required" page instead of an error.
+
+It applies within a minute. Owner-console calls are never blocked, so you can always switch it off here; `config/app.enforceAppCheck` in the Firebase console works too.
+
+One-time setup, outside the app: the Android app must be registered for App Check with the **Play Integrity** provider (Firebase console → App Check → Apps), and the Play Console must have the Firebase project's Cloud project linked (Play Console → Test and release → App integrity → Play Integrity API). The Play app-signing SHA-256 must be on the Firebase Android app, which Google sign-in already needs.
+
+Firestore reads have a separate enforcement switch in the Firebase console (App Check → Cloud Firestore). The console switch here covers the Cloud Functions, which is where every game move goes.
 
 ## Premium
 

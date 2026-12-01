@@ -138,13 +138,15 @@ void main() {
     expect(find.text('Opened today'), findsOneWidget);
     expect(find.text('41'), findsOneWidget);
     expect(find.text('Playing now'), findsOneWidget);
+    expect(find.text('Verified today'), findsOneWidget);
+    expect(find.text('37'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.textContaining('28 opened · 5 rooms · 4 games · 15 players'),
+      find.textContaining('28 opened · 20 verified · 5 rooms'),
       300,
       scrollable: find.byType(Scrollable).last,
     );
     expect(
-      find.textContaining('41 opened · 9 rooms · 7 games · 25 players'),
+      find.textContaining('41 opened · 37 verified · 9 rooms'),
       findsOneWidget,
     );
   });
@@ -336,6 +338,32 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('requiring the real app asks first, and can be undone', (
+    tester,
+  ) async {
+    await pump(tester, const AdminScreen());
+    await openTab(tester, 'Settings');
+    await tapText(tester, 'Only allow the real app');
+    await tapText(tester, 'Save settings');
+    expect(find.text('Only allow the real app?'), findsOneWidget);
+    expect(admin.config.enforceAppCheck, isFalse);
+    await tapText(tester, 'Cancel');
+    expect(admin.config.enforceAppCheck, isFalse);
+    expect(admin.calls, isNot(contains('saveConfig')));
+
+    await tapText(tester, 'Save settings');
+    await tapText(tester, 'Require it');
+    expect(admin.config.enforceAppCheck, isTrue);
+
+    // Switching it off needs no second question.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Only allow the real app');
+    await tapText(tester, 'Save settings');
+    expect(find.text('Only allow the real app?'), findsNothing);
+    expect(admin.config.enforceAppCheck, isFalse);
+  });
 
   testWidgets('without a console backend the hidden gesture does nothing', (
     tester,

@@ -9,6 +9,7 @@ import { getMessaging } from "firebase-admin/messaging";
 import { getAuth } from "firebase-admin/auth";
 import * as account from "./game/account";
 import * as admin from "./game/admin";
+import * as appCheck from "./game/appcheck";
 import * as push from "./game/push";
 import * as groups from "./game/groups";
 import * as publicTables from "./game/public";
@@ -27,7 +28,10 @@ setGlobalOptions({ region: "asia-south1", maxInstances: 5, memory: "256MiB", cpu
 
 const deps = (): ops.Deps => ({ db: getFirestore(), now: Date.now, rng: secureRng });
 
-type Op = (deps: ops.Deps, uid: string, data: unknown) => Promise<object>;
+type Op = (deps: ops.Deps, uid: string, data: unknown, verified: boolean) => Promise<object>;
+
+/** Whether App Check tokens are required (the owner console's switch). */
+const appCheckRequired = appCheck.enforcementReader(() => appCheck.loadEnforcement(getFirestore())());
 
 /**
  * Wraps a game operation as an authenticated callable. Every response carries
@@ -38,8 +42,12 @@ function callable(name: string, op: Op) {
   return onCall({ cors: false }, async (req: CallableRequest) => {
     const uid = req.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
+    // `req.app` is set only when a valid App Check token came with the call.
+    if (!appCheck.allowed(!!req.app, await appCheckRequired())) {
+      throw new HttpsError("failed-precondition", appCheck.APP_CHECK_MESSAGE);
+    }
     try {
-      const result = await op(deps(), uid, req.data);
+      const result = await op(deps(), uid, req.data, !!req.app);
       return { ...result, serverNow: Date.now() };
     } catch (e) {
       if (e instanceof GameError) throw new HttpsError(e.code, e.message);

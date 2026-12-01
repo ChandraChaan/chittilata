@@ -11,7 +11,7 @@
   - `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`chittilata`), `ANDROID_KEY_PASSWORD` (values in `android/key.properties`)
   - Optional: `FIREBASE_SERVICE_ACCOUNT_JSON`, a service account with *Firebase App Distribution Admin* and *Firebase Crashlytics* roles
 - [ ] In Google Cloud Console → APIs & Services → Credentials, restrict the Android API key to package `com.chandra.chittilata` and the release SHA-256 `AD:5B:D1:6C:1D:78:BC:90:9B:7A:55:33:10:BD:A8:4B:FF:1D:E8:42:C7:28:52:6A:EF:B6:4A:16:95:EC:94:5A`
-- [ ] Consider enabling Firebase App Check (Play Integrity) and enforcing it on callables
+- [x] Firebase App Check (Play Integrity) is in the app from 2.10.0. Enforce it from the owner console → *Settings → Only allow the real app* once "Verified today" is close to "Opened today" (see [ADMIN.md](ADMIN.md))
 - [ ] If you raise `maxInstances` or CPU, check the regional Cloud Run CPU quota first. Deploys fail with "Quota exceeded for total allowable CPU per project per region" otherwise.
 - [ ] Add testers to the App Distribution group `family-testers`
 

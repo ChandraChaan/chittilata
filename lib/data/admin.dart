@@ -18,6 +18,7 @@ class DayCount {
   const DayCount({
     required this.day,
     this.active = 0,
+    this.verified = 0,
     this.rooms = 0,
     this.games = 0,
     this.players = 0,
@@ -26,6 +27,10 @@ class DayCount {
 
   /// Phones that opened the app.
   final int active;
+
+  /// Of those, the ones that proved they run the real app from Google
+  /// Play (a valid App Check token).
+  final int verified;
   final int rooms;
   final int games;
 
@@ -77,6 +82,7 @@ class AdminOverview {
           DayCount(
             day: '${d['day']}',
             active: n(d['active']),
+            verified: n(d['verified']),
             rooms: n(d['rooms']),
             games: n(d['games']),
             players: n(d['players']),
@@ -201,6 +207,7 @@ class AdminConfig {
     this.announcement = '',
     this.premium = false,
     this.dailyPush = true,
+    this.enforceAppCheck = false,
   });
   final int minBuild;
   final int latestBuild;
@@ -209,6 +216,10 @@ class AdminConfig {
   final String announcement;
   final bool premium;
   final bool dailyPush;
+
+  /// Game calls must come from the real app (App Check). Phones on builds
+  /// that don't send a token are told to update.
+  final bool enforceAppCheck;
 
   factory AdminConfig.fromMap(Map<String, dynamic>? m) {
     int n(Object? v) => v is num ? v.toInt() : 0;
@@ -221,6 +232,7 @@ class AdminConfig {
       announcement: s(m?['announcement']),
       premium: m?['premium'] == true,
       dailyPush: m?['dailyPush'] != false,
+      enforceAppCheck: m?['enforceAppCheck'] == true,
     );
   }
 
@@ -232,6 +244,7 @@ class AdminConfig {
     'announcement': announcement,
     'premium': premium,
     'dailyPush': dailyPush,
+    'enforceAppCheck': enforceAppCheck,
   };
 }
 
